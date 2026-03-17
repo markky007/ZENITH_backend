@@ -2,12 +2,12 @@ package main
 
 import (
 	"fmt"
-	"log"
-	"os"
-
 	"github.com/joho/godotenv"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
+	"github.com/yourname/backend/internal/database"
+	"github.com/yourname/backend/internal/router"
+	"log"
+	"net/http"
+	"os"
 )
 
 func main() {
@@ -16,30 +16,21 @@ func main() {
 	if err != nil {
 		log.Println("แจ้งเตือน: ไม่พบไฟล์ .env จะใช้ค่าจาก Environment Variables ของระบบแทน")
 	}
+	// 3. เชื่อมต่อฐานข้อมูล
+	database.ConnectDB()
+	database.AutoMigrate()
 
-	// 2. ดึงค่าจาก .env มาเก็บในตัวแปร
-	user := os.Getenv("DB_USER")
-	pass := os.Getenv("DB_PASSWORD")
-	host := os.Getenv("DB_HOST")
-	port := os.Getenv("DB_PORT")
-	dbName := os.Getenv("DB_NAME")
+	// 4. ติดตั้ง HTTP Router
+	r := router.NewRouter()
 
-	// 3. ประกอบ DSN (รูปแบบ Key-Value จะปลอดภัยและไล่ Error ง่ายกว่า)
-	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=require",
-		host, user, pass, dbName, port)
-
-	// 4. เชื่อมต่อฐานข้อมูล
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
-	if err != nil {
-		log.Fatalf("การเชื่อมต่อล้มเหลว: %v\n", err)
+	// 5. เริ่ม Server
+	portEnv := os.Getenv("PORT")
+	if portEnv == "" {
+		portEnv = "8080"
 	}
-
-	// 5. ตรวจสอบการ Ping
-	sqlDB, _ := db.DB()
-	if err := sqlDB.Ping(); err != nil {
-		log.Fatalf("Database ไม่ตอบสนอง: %v\n", err)
-	}
+	addr := fmt.Sprintf(":%s", portEnv)
 
 	fmt.Println("--- ยินดีด้วย! ---")
-	fmt.Println("ZENITH Project เชื่อมต่อผ่าน .env สำเร็จแล้ว! 🎉")
+	fmt.Printf("ZENITH Project Backend is running on port %s 🎉\n", portEnv)
+	log.Fatal(http.ListenAndServe(addr, r))
 }
